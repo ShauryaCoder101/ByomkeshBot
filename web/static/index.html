@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Byomkesh Bot - Medical Blog De-identification</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --accent: #38bdf8;
+      --red: #f87171; --green: #4ade80; --yellow: #fbbf24;
+      --text: #e2e8f0; --muted: #94a3b8; --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 720px; width: 100%; }
+    h1 { color: var(--accent); font-size: 2rem; margin-bottom: .25rem; }
+    .subtitle { color: var(--muted); font-size: .9rem; margin-bottom: 2rem; }
+    .input-group {
+      display: flex; gap: .75rem; margin-bottom: 1.5rem;
+    }
+    input[type="url"] {
+      flex: 1; padding: .75rem 1rem; border-radius: .5rem;
+      border: 1px solid var(--border); background: var(--card);
+      color: var(--text); font-size: 1rem; outline: none;
+      transition: border-color .2s;
+    }
+    input[type="url"]:focus { border-color: var(--accent); }
+    input[type="url"]::placeholder { color: var(--muted); }
+    button {
+      padding: .75rem 1.5rem; border-radius: .5rem; border: none;
+      background: var(--accent); color: #0f172a; font-weight: 600;
+      font-size: 1rem; cursor: pointer; transition: opacity .2s;
+      white-space: nowrap;
+    }
+    button:hover { opacity: .9; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+
+    .card {
+      background: var(--card); border-radius: .75rem;
+      padding: 1.25rem 1.5rem; margin-bottom: 1rem;
+      border: 1px solid var(--border);
+    }
+
+    /* Progress */
+    .progress-card { display: none; }
+    .progress-card.active { display: block; }
+    .progress-header { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
+    .spinner {
+      width: 20px; height: 20px; border: 3px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-text { color: var(--text); font-size: .95rem; }
+    .elapsed { color: var(--muted); font-size: .8rem; }
+    .progress-bar-bg {
+      height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%; background: var(--accent); border-radius: 2px;
+      width: 30%; animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { width: 20%; } 50% { width: 80%; } }
+
+    /* Results */
+    .results-card { display: none; }
+    .results-card.active { display: block; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: .75rem; margin-bottom: 1rem;
+    }
+    .stat {
+      text-align: center; padding: .75rem; background: var(--bg);
+      border-radius: .5rem;
+    }
+    .stat-num { font-size: 1.5rem; font-weight: 700; }
+    .stat-num.red { color: var(--red); }
+    .stat-num.yellow { color: var(--yellow); }
+    .stat-num.green { color: var(--green); }
+    .stat-label { font-size: .75rem; color: var(--muted); margin-top: .25rem; }
+
+    .btn-group { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .btn-secondary {
+      padding: .6rem 1.2rem; border-radius: .5rem; border: 1px solid var(--border);
+      background: transparent; color: var(--text); font-size: .9rem;
+      cursor: pointer; transition: border-color .2s;
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Error */
+    .error-card { display: none; }
+    .error-card.active { display: block; border-color: var(--red); }
+    .error-text { color: var(--red); }
+
+    /* Report iframe */
+    .report-frame {
+      width: 100%; border: 1px solid var(--border); border-radius: .5rem;
+      margin-top: 1rem; min-height: 600px; background: var(--card);
+    }
+
+    .footer { margin-top: 3rem; color: var(--muted); font-size: .8rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Byomkesh Bot</h1>
+    <p class="subtitle">Medical Blog De-identification &amp; Privacy Analysis</p>
+
+    <div class="input-group">
+      <input type="url" id="urlInput" placeholder="https://example.com/medical-blog-post" autofocus>
+      <button id="analyseBtn" onclick="startAnalysis()">Analyse</button>
+    </div>
+
+    <!-- Progress -->
+    <div class="card progress-card" id="progressCard">
+      <div class="progress-header">
+        <div class="spinner" id="spinnerIcon"></div>
+        <span class="progress-text" id="progressText">Starting analysis...</span>
+      </div>
+      <div class="elapsed" id="elapsedTime"></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar"></div></div>
+    </div>
+
+    <!-- Error -->
+    <div class="card error-card" id="errorCard">
+      <p><strong>Analysis failed</strong></p>
+      <p class="error-text" id="errorText"></p>
+      <button class="btn-secondary" onclick="resetUI()" style="margin-top: .75rem;">Try Again</button>
+    </div>
+
+    <!-- Results -->
+    <div class="card results-card" id="resultsCard">
+      <h3 style="color: var(--green); margin-bottom: 1rem;">Analysis Complete</h3>
+      <div class="stats" id="statsGrid"></div>
+      <div class="btn-group">
+        <button onclick="viewReport()">View Full Report</button>
+        <button class="btn-secondary" onclick="downloadReport()">Download Report</button>
+        <button class="btn-secondary" onclick="resetUI()">New Analysis</button>
+      </div>
+      <iframe id="reportFrame" class="report-frame" style="display:none;" sandbox="allow-same-origin"></iframe>
+    </div>
+
+    <p class="footer">Byomkesh Bot &mdash; De-identification Pipeline for Indian Medical Case Reports</p>
+  </div>
+
+  <script>
+    let currentJobId = null;
+    let pollInterval = null;
+
+    function startAnalysis() {
+      const url = document.getElementById('urlInput').value.trim();
+      if (!url) return;
+
+      document.getElementById('analyseBtn').disabled = true;
+      document.getElementById('urlInput').disabled = true;
+      show('progressCard'); hide('errorCard'); hide('resultsCard');
+
+      fetch('/analyse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      })
+      .then(r => {
+        if (!r.ok) return r.json().then(e => { throw new Error(e.detail || 'Server error'); });
+        return r.json();
+      })
+      .then(data => {
+        currentJobId = data.job_id;
+        pollInterval = setInterval(pollStatus, 3000);
+      })
+      .catch(err => {
+        showError(err.message);
+      });
+    }
+
+    function pollStatus() {
+      if (!currentJobId) return;
+
+      fetch(`/status/${currentJobId}`)
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById('progressText').textContent = data.progress;
+        const mins = Math.floor(data.elapsed_seconds / 60);
+        const secs = data.elapsed_seconds % 60;
+        document.getElementById('elapsedTime').textContent =
+          `Elapsed: ${mins}m ${secs}s`;
+
+        if (data.status === 'done') {
+          clearInterval(pollInterval);
+          showResults(data);
+        } else if (data.status === 'error') {
+          clearInterval(pollInterval);
+          showError(data.error || 'Unknown error');
+        }
+      })
+      .catch(() => {});
+    }
+
+    function showResults(data) {
+      hide('progressCard');
+      show('resultsCard');
+
+      const s = data.summary || {};
+      const grid = document.getElementById('statsGrid');
+      grid.innerHTML = `
+        <div class="stat"><div class="stat-num red">${s.pii_numbers || 0}</div><div class="stat-label">PII Numbers</div></div>
+        <div class="stat"><div class="stat-num red">${s.pii_words || 0}</div><div class="stat-label">PII Words</div></div>
+        <div class="stat"><div class="stat-num yellow">${s.quasi_ids || 0}</div><div class="stat-label">Quasi-IDs</div></div>
+        <div class="stat"><div class="stat-num yellow">${s.linkage_hits || 0}</div><div class="stat-label">Linkage Hits</div></div>
+        <div class="stat"><div class="stat-num green">${s.ai_removed || 0}</div><div class="stat-label">AI Filtered</div></div>
+      `;
+
+      document.getElementById('analyseBtn').disabled = false;
+      document.getElementById('urlInput').disabled = false;
+    }
+
+    function viewReport() {
+      const frame = document.getElementById('reportFrame');
+      if (frame.style.display === 'none') {
+        frame.src = `/report/${currentJobId}`;
+        frame.style.display = 'block';
+      } else {
+        frame.style.display = 'none';
+      }
+    }
+
+    function downloadReport() {
+      window.open(`/download/${currentJobId}`, '_blank');
+    }
+
+    function showError(msg) {
+      hide('progressCard');
+      show('errorCard');
+      document.getElementById('errorText').textContent = msg;
+      document.getElementById('analyseBtn').disabled = false;
+      document.getElementById('urlInput').disabled = false;
+    }
+
+    function resetUI() {
+      currentJobId = null;
+      hide('progressCard'); hide('errorCard'); hide('resultsCard');
+      document.getElementById('reportFrame').style.display = 'none';
+      document.getElementById('analyseBtn').disabled = false;
+      document.getElementById('urlInput').disabled = false;
+      document.getElementById('urlInput').value = '';
+      document.getElementById('urlInput').focus();
+    }
+
+    function show(id) { document.getElementById(id).classList.add('active'); }
+    function hide(id) { document.getElementById(id).classList.remove('active'); }
+
+    document.getElementById('urlInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') startAnalysis();
+    });
+  </script>
+</body>
+</html>

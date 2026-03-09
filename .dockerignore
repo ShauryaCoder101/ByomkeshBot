@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+.env
+output/
+training/model_output/
+training/prepared/
+training/pubmed_articles/
+.git
+.cursor
+*.plan.md

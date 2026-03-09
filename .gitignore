@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# Environment
+.env
+venv/
+.venv/
+
+# Output (generated reports & training artifacts)
+output/
+training/model_output/
+training/prepared/
+training/pubmed_articles/
+
+# Input (scraped content, ephemeral)
+input/
+
+# IDE
+.cursor/
+.vscode/
+*.code-workspace
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Large data files
+*.csv
+*.safetensors
+*.bin
+*.pt

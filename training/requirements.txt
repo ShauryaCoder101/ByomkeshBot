@@ -1,0 +1,21 @@
+# Byomkesh Bot -- Training Pipeline Dependencies
+# Install with: pip install -r training/requirements.txt
+
+# Core ML
+torch
+transformers
+datasets
+tokenizers
+accelerate
+
+# Metrics
+seqeval
+scikit-learn
+numpy
+
+# Optional: LoRA / parameter-efficient fine-tuning
+# peft
+
+# Optional: experiment tracking
+# wandb
+# tensorboard
